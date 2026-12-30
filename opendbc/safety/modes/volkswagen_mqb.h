@@ -20,6 +20,7 @@ static safety_config volkswagen_mqb_init(uint16_t param) {
     {MSG_LDW_02, 0, 8, .check_relay = true},
     {MSG_LH_EPS_03, 2, 8, .check_relay = true},
     {MSG_ACC_02, 0, 8, .check_relay = true},
+    {MSG_ACC_04, 0, 8, .check_relay = true},
     {MSG_ACC_06, 0, 8, .check_relay = true},
     {MSG_ACC_07, 0, 8, .check_relay = true},
   };
@@ -151,7 +152,9 @@ static bool volkswagen_mqb_tx_hook(const CANPacket_t *msg) {
       desired_accel = from_offset(((GET_BYTES_LE(msg, 6, 2) >> 5) & 0x7FFU) * 5U, 7220);
     }
 
-    const bool accel_violation = longitudinal_accel_checks(desired_accel, VOLKSWAGEN_MQB_LONG_LIMITS);
+    // MQB inactive accel is 3.01, but we also need to send 0.0 for gas override
+    const bool accel_override = safety.controls_allowed && (desired_accel == 0);
+    const bool accel_violation = !accel_override && longitudinal_accel_checks(desired_accel, VOLKSWAGEN_MQB_LONG_LIMITS);
     violation = violation || accel_violation;
 
     if (violation) {

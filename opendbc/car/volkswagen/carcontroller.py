@@ -60,6 +60,7 @@ class CarController(CarControllerBase, IntelligentCruiseButtonManagementInterfac
     self.lead_distance_bars_last = None
     self.distance_bar_frame = 0
     self.gra_acc_counter_last = None
+    self.acc_04_counter_last = None
     self.hca_mitigation = HCAMitigation(self.CCP)
 
   def update(self, CC, CC_SP, CS, now_nanos):
@@ -147,7 +148,7 @@ class CarController(CarControllerBase, IntelligentCruiseButtonManagementInterfac
 
         else:
           stopping = actuators.longControlState == LongCtrlState.stopping
-          acc_control = self.CCS.acc_control_value(CS.out.cruiseState.available, CS.out.accFaulted, CC.longActive)
+          acc_control = self.CCS.acc_control_value(CS.out.cruiseState.available, CS.out.accFaulted, CC.longActive, CC.cruiseControl.override)
           accel = float(np.clip(actuators.accel, self.CCP.ACCEL_MIN, self.CCP.ACCEL_MAX) if CC.longActive else 0)
           starting = actuators.longControlState == LongCtrlState.pid and (CS.esp_hold_confirmation or CS.out.vEgo < 0.25)
           can_sends.extend(self.CCS.create_acc_accel_control(self.packer_pt, self.CAN.pt, CS.acc_type, CC.longActive, accel,
@@ -188,12 +189,19 @@ class CarController(CarControllerBase, IntelligentCruiseButtonManagementInterfac
         lead_distance = 0
         if hud_control.leadVisible and self.frame * DT_CTRL > 1.0:  # Don't display lead until we know the scaling factor
           lead_distance = 512 if CS.upscale_lead_car_signal else 8
-        acc_hud_status = self.CCS.acc_hud_status_value(CS.out.cruiseState.available, CS.out.accFaulted, CC.longActive)
+        acc_hud_status = self.CCS.acc_hud_status_value(CS.out.cruiseState.available, CS.out.accFaulted, CC.longActive, CC.cruiseControl.override)
         # FIXME: PQ may need to use the on-the-wire mph/kmh toggle to fix rounding errors
         # FIXME: Detect clusters with vEgoCluster offsets and apply an identical vCruiseCluster offset
         set_speed = hud_control.setSpeed * CV.MS_TO_KPH
         can_sends.append(self.CCS.create_acc_hud_control(self.packer_pt, self.CAN.pt, acc_hud_status, set_speed,
                                                          lead_distance, hud_control.leadDistanceBars))
+
+    if (self.CP.openpilotLongitudinalControl and
+        not (self.CP.flags & (VolkswagenFlags.MEB | VolkswagenFlags.PQ | VolkswagenFlags.MLB)) and
+        CS.acc_04_stock_values and
+        CS.acc_04_stock_values["COUNTER"] != self.acc_04_counter_last):
+      can_sends.append(mqbcan.create_acc_04_control(self.packer_pt, self.CAN.pt, CS.acc_04_stock_values, CS.out.accFaulted))
+      self.acc_04_counter_last = CS.acc_04_stock_values["COUNTER"]
 
     # **** Stock ACC Button Controls **************************************** #
 

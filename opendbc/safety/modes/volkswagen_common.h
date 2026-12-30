@@ -13,6 +13,7 @@ static const uint16_t FLAG_VOLKSWAGEN_LONG_CONTROL = 1;
 #define MSG_GRA_ACC_01       0x12BU   // TX by OP, ACC control buttons for cancel/resume
 #define MSG_ACC_07           0x12EU   // TX by OP, ACC control instructions to the drivetrain coordinator
 #define MSG_ACC_02           0x30CU   // TX by OP, ACC HUD data to the instrument cluster
+#define MSG_ACC_04           0x324U   // TX by OP, ACC HUD text alerts to the instrument cluster
 #define MSG_LDW_02           0x397U   // TX by OP, Lane line recognition and text alerts
 #define MSG_MOTOR_14         0x3BEU   // RX from ECU, for brake switch status
 
